@@ -1,0 +1,38 @@
+name: Build Windows exe
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+      - name: Engine tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m pytest tests/test_engine.py -q
+      - name: Build single-file exe
+        run: pyinstaller --noconfirm --clean proedit_studio.spec
+      - name: Smoke test the exe (starts, writes its log, exits)
+        shell: pwsh
+        run: |
+          $env:PROEDIT_HOME = "$env:RUNNER_TEMP\pe_home"
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $p = Start-Process dist\PROEDIT_STUDIO.exe -ArgumentList "--smoke-test" -PassThru -Wait
+          Get-Content "$env:PROEDIT_HOME\logs\proedit.log"
+          if ($p.ExitCode -ne 0) { throw "smoke test failed: $($p.ExitCode)" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PROEDIT_STUDIO
+          path: dist/PROEDIT_STUDIO.exe

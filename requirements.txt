@@ -1,0 +1,12 @@
+# ProEdit Studio runtime dependencies (Python 3.11 - 3.13, 64-bit)
+PySide6-Essentials>=6.7
+PySide6-Addons>=6.7          # QtMultimedia (audio playback) + QtSvg
+av>=12                       # FFmpeg decoding (NVDEC via HWAccel)
+imageio-ffmpeg>=0.5          # bundled ffmpeg.exe (NVENC, x264/x265, AV1, VP9, ProRes)
+numpy>=1.26
+scipy>=1.11
+opencv-python-headless>=4.9,<5   # 5.x removed CascadeClassifier (face tracking for Auto Reframe)
+psutil>=5.9
+faster-whisper>=1.0          # local Whisper (CTranslate2) - captions
+onnxruntime-gpu>=1.18 ; sys_platform == "win32"   # background removal on CUDA
+onnxruntime>=1.18 ; sys_platform != "win32"
