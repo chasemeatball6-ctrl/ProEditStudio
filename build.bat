@@ -19,6 +19,9 @@ call .venv\Scripts\activate.bat || goto :error
 echo [2/4] Installing dependencies...
 python -m pip install --upgrade pip >nul
 pip install -r requirements-dev.txt || goto :error
+REM faster-whisper pulls in CPU-only onnxruntime, which shadows onnxruntime-gpu
+pip uninstall -y onnxruntime onnxruntime-gpu >nul
+pip install onnxruntime-gpu || goto :error
 
 echo [3/4] Running engine tests...
 python -m pytest tests\test_engine.py -q || (
