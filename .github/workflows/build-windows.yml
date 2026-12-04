@@ -55,7 +55,9 @@ jobs:
           $env:PROEDIT_HOME = "$env:RUNNER_TEMP\pe_home"
           $env:QT_QPA_PLATFORM = "offscreen"
           $p = Start-Process dist\PROEDIT_STUDIO.exe -ArgumentList "--smoke-test" -PassThru -Wait
-          Get-Content "$env:PROEDIT_HOME\logs\proedit.log"
+          $log = "$env:PROEDIT_HOME\logs\proedit.log"
+          if (Test-Path $log) { Get-Content $log } else { Write-Host "no log at $log" }
+          Write-Host "exit code: $($p.ExitCode)"
           if ($p.ExitCode -ne 0) { throw "smoke test failed: $($p.ExitCode)" }
       - name: Zip the exe with the docs
         shell: pwsh

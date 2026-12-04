@@ -12,11 +12,15 @@ from pathlib import Path
 
 
 def app_data_dir() -> Path:
-    if sys.platform == "win32":
+    """%APPDATA%\\ProEditStudio (Windows) or ~/.proedit_studio; PROEDIT_HOME overrides both
+    (portable mode, tests)."""
+    if os.environ.get("PROEDIT_HOME"):
+        d = Path(os.environ["PROEDIT_HOME"])
+    elif sys.platform == "win32":
         base = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
         d = base / "ProEditStudio"
     else:
-        d = Path(os.environ.get("PROEDIT_HOME", Path.home() / ".proedit_studio"))
+        d = Path.home() / ".proedit_studio"
     d.mkdir(parents=True, exist_ok=True)
     return d
 
