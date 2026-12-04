@@ -1,9 +1,13 @@
 name: Build Windows exe
 
+# Run manually from the Actions tab, or push a tag like v1.0.0 to build AND publish a Release.
 on:
   workflow_dispatch:
   push:
     tags: ["v*"]
+
+permissions:
+  contents: write          # needed to create the Release
 
 jobs:
   build:
@@ -24,7 +28,7 @@ jobs:
         run: python -m pytest tests/test_engine.py -q
       - name: Build single-file exe
         run: pyinstaller --noconfirm --clean proedit_studio.spec
-      - name: Smoke test the exe (starts, writes its log, exits)
+      - name: Smoke test the exe (checks every bundled component, then exits)
         shell: pwsh
         run: |
           $env:PROEDIT_HOME = "$env:RUNNER_TEMP\pe_home"
@@ -32,7 +36,34 @@ jobs:
           $p = Start-Process dist\PROEDIT_STUDIO.exe -ArgumentList "--smoke-test" -PassThru -Wait
           Get-Content "$env:PROEDIT_HOME\logs\proedit.log"
           if ($p.ExitCode -ne 0) { throw "smoke test failed: $($p.ExitCode)" }
+      - name: Zip the exe with the docs
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force pkg | Out-Null
+          Copy-Item dist\PROEDIT_STUDIO.exe, README.md, LICENSES.txt, docs\USER_GUIDE.md pkg\
+          Compress-Archive -Path pkg\* -DestinationPath PROEDIT_STUDIO-windows-x64.zip
       - uses: actions/upload-artifact@v4
         with:
           name: PROEDIT_STUDIO
           path: dist/PROEDIT_STUDIO.exe
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ProEdit Studio ${{ github.ref_name }}
+          files: |
+            dist/PROEDIT_STUDIO.exe
+            PROEDIT_STUDIO-windows-x64.zip
+          body: |
+            ## Download
+            **PROEDIT_STUDIO.exe**: Windows 10/11 (64-bit). Double-click to run; nothing to install.
+            (Or the .zip, which also includes the user guide and licences.)
+
+            ### First run
+            - Windows SmartScreen may warn because the exe isn't code-signed: click **More info → Run anyway**.
+            - The single-file exe unpacks itself on each start, so it takes 5–15 seconds to open.
+            - For AI captions, open **AI → Model Manager** and download a Whisper model
+              (Large v3 Turbo recommended for RTX GPUs), plus the **NVIDIA CUDA pack** for GPU speed.
+              NVIDIA GPUs need driver 570 or newer (RTX 50 series).
+
+            See the user guide in the repository (docs/USER_GUIDE.md) or under Help → User Guide in the app.
