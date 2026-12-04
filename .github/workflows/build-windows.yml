@@ -1,8 +1,18 @@
 name: Build Windows exe
 
-# Run manually from the Actions tab, or push a tag like v1.0.0 to build AND publish a Release.
+# Actions tab -> "Build Windows exe" -> Run workflow: builds the exe and publishes it as a Release
+# (untick "publish" for a test build). Pushing a tag like v1.0.1 does the same.
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (creates this tag)"
+        default: "v1.0.0"
+        required: true
+      publish:
+        description: "Publish a GitHub Release"
+        type: boolean
+        default: true
   push:
     tags: ["v*"]
 
@@ -47,10 +57,12 @@ jobs:
           name: PROEDIT_STUDIO
           path: dist/PROEDIT_STUDIO.exe
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish)
         uses: softprops/action-gh-release@v2
         with:
-          name: ProEdit Studio ${{ github.ref_name }}
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          name: ProEdit Studio ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
           files: |
             dist/PROEDIT_STUDIO.exe
             PROEDIT_STUDIO-windows-x64.zip
