@@ -1,7 +1,8 @@
 name: Build Windows exe
 
-# Actions tab -> "Build Windows exe" -> Run workflow: builds the exe and publishes it as a Release
-# (untick "publish" for a test build). Pushing a tag like v1.0.1 does the same.
+# Builds PROEDIT_STUDIO.exe on Windows and publishes it as a GitHub Release.
+# Runs on every push to main (release = v + proedit.__version__; an existing release gets its files
+# replaced), on v* tags, or manually from the Actions tab (untick "publish" for a test build).
 on:
   workflow_dispatch:
     inputs:
@@ -14,6 +15,7 @@ on:
         type: boolean
         default: true
   push:
+    branches: [main]        # every push to main builds and publishes v<version from proedit/__init__.py>
     tags: ["v*"]
 
 permissions:
@@ -32,6 +34,15 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
+      - name: Work out the release version
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") { $v = "${{ inputs.version }}" }
+          elseif ("${{ github.ref }}".StartsWith("refs/tags/v")) { $v = "${{ github.ref_name }}" }
+          else { $v = "v" + (python -c "import proedit; print(proedit.__version__)") }
+          "tag=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "Release version: $v"
       - name: Engine tests
         env:
           QT_QPA_PLATFORM: offscreen
@@ -57,12 +68,13 @@ jobs:
           name: PROEDIT_STUDIO
           path: dist/PROEDIT_STUDIO.exe
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish)
+        if: github.event_name != 'workflow_dispatch' || inputs.publish
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+          tag_name: ${{ steps.ver.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: ProEdit Studio ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+          name: ProEdit Studio ${{ steps.ver.outputs.tag }}
+          make_latest: true
           files: |
             dist/PROEDIT_STUDIO.exe
             PROEDIT_STUDIO-windows-x64.zip
